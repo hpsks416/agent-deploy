@@ -45,7 +45,7 @@ description: Optimize the meta layer (铁律 in AGENTS.md + persona.md) through 
 跑 `python scripts/eval_drift.py --json`，产出：
 - `total` 总违规数、`by_type` 各类型计数（违规率）。
 - `drift_types`（第N次 ≥ 2 的类型 = 偏离 = 规则失效候选）。
-- `unknown_types`（日志里出现但不在 8 类枚举里的类型 = 枚举或记录有误，先修日志不归因）。
+- `unknown_types`（日志里出现但不在 9 类枚举里的类型 = 枚举或记录有误，先修日志不归因）。
 
 基线 = 当前违规率/偏离类型清单。**先取证再归因**：区分「环境变了（外部依赖/路径变了）」vs「铁律本身缺陷」——环境变了不改铁律。
 
@@ -62,7 +62,7 @@ description: Optimize the meta layer (铁律 in AGENTS.md + persona.md) through 
 派另一个独立 subagent，输入：当前正文 + reflect 归因。产出 `_draft`，约束：
 - 最多改 3 处（add/delete/replace）。
 - 只针对违规暴露的问题，不重构没违规的部分。
-- **可编辑面声明**：编辑前声明「能改什么、不能改什么」——可改：铁律/画像正文；不可改：8 类枚举定义、gate 集、人类已否决条目。
+- **可编辑面声明**：编辑前声明「能改什么、不能改什么」——可改：铁律/画像正文；不可改：9 类枚举定义、gate 集、人类已否决条目。
 - 画像 edit 遵守 persona 追加规则：去重 / 更新 / 不臆造 / 记规律不记孤立行为。
 
 ### 阶段 4 — Gate（留出验证，防假改进）
@@ -101,5 +101,6 @@ description: Optimize the meta layer (铁律 in AGENTS.md + persona.md) through 
 ## References
 
 - `scripts/eval_drift.py` — 解析 `~/.dsh/meta-drift-log.md` 计数（read-only，stdlib）。
-- `references/meta-evals-schema.md` — 违规/偏离日志的 schema 与 8 类枚举规范（框架规则版 evals）。
+- `references/meta-evals-schema.md` — 违规/偏离日志的 schema 与 9 类枚举规范（框架规则版 evals）。
 - 能力层对应物：`skill-optimizer`（四环范式）、`skill-evaluator`（判定脚本复用思路）。
+
