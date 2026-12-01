@@ -3,7 +3,7 @@ sync_framework.ps1 — DSH 框架收口套件（单脚本多动作）
 
 用法：
   pwsh sync_framework.ps1                    # = -Action all：部署 AGENTS.md + 补齐缺失 skill 到 live、重建 KB、回填 HANDOFF 数字、打印状态
-  pwsh sync_framework.ps1 -Action check      # 只读体检：环境 / live↔repo 差异 / 清单一致性 / CI 静态体检 / KB 数字
+  pwsh sync_framework.ps1 -Action check      # 只读体检：环境 / live↔repo 差异 / 清单一致性 / CI 静态体检 / KB 数字 / 各仓库状态 / 推送同步（本地领先云端时告警）
   pwsh sync_framework.ps1 -Action skills     # 只报告 live↔repo 的 skill 内容差异（默认）；配 -Direction 才动手
   pwsh sync_framework.ps1 -Action skills -Direction repo2live   # 仓库 -> live（仓库版较新时）
   pwsh sync_framework.ps1 -Action skills -Direction live2repo   # live -> 仓库（live 较新时）
@@ -120,6 +120,32 @@ function Invoke-Check {
   foreach ($r in $PushRepos) {
     Say ("$($r.Name): HEAD=" + (git -C $r.Path rev-parse --short HEAD) + " branch=" + (git -C $r.Path rev-parse --abbrev-ref HEAD) + " dirty=" + (git -C $r.Path status --porcelain=v1).Count)
   }
+
+  # 7. 推送同步：旧检查只看 HEAD/dirty，发现不了「本地已提交但没推送」。
+  # 用 Gitee 当云端基准（最快最稳），本地 HEAD ≠ 云端时直接列出未推送提交。
+  Say '=== 7. 推送同步（本地是否领先云端） ==='
+  $pendingPush = @()
+  foreach ($r in $PushRepos) {
+    $local = (git -C $r.Path rev-parse HEAD 2>$null)
+    if (-not $local) { continue }
+    $url = 'https://gitee.com/hpsks416/{0}.git' -f $r.Name
+    $tip = (((git -C $r.Path ls-remote $url "refs/heads/$($r.Branch)" 2>$null) -join "`n") -split "`n" |
+            Where-Object { $_ } | ForEach-Object { ($_ -split "\s+")[0] } | Select-Object -First 1)
+    if (-not $tip) { Say ("$($r.Name): 云端不可达，跳过"); continue }
+    if ($tip -eq $local) { Say ("$($r.Name): OK（已同步 " + $local.Substring(0,7) + "）"); continue }
+    $ahead  = [int](git -C $r.Path rev-list --count "$tip..HEAD" 2>$null)
+    $behind = [int](git -C $r.Path rev-list --count "HEAD..$tip" 2>$null)
+    if ($ahead -gt 0 -and $behind -eq 0) {
+      Say ("$($r.Name): ⚠ 本地领先 $ahead 个提交未推送（云端 " + $tip.Substring(0,7) + "）")
+      (git -C $r.Path log --oneline "$tip..HEAD" | Select-Object -First 5) | ForEach-Object { Say "    $_" }
+      $pendingPush += $r.Name
+    } elseif ($behind -gt 0 -and $ahead -eq 0) {
+      Say ("$($r.Name): ⚠ 本地落后 $behind 个提交（需先 pull）")
+    } else {
+      Say ("$($r.Name): ⚠ 已分叉（领先 $ahead / 落后 $behind）")
+    }
+  }
+  if ($pendingPush.Count -gt 0) { Say ("推送提醒: " + ($pendingPush -join ', ') + " 有未推送提交 → 用 -Action push") }
 }
 
 # ---------------- live <-> repo 差异 ----------------
