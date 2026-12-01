@@ -41,6 +41,21 @@ Improve a slow or resource-heavy local script/CLI project by rewriting only the 
 
 两段合起来才是完整方法论：**第一段决定改什么，第二段保证改对了**。
 
+## 第三段：分块形式化验证（借 100x-engineer-skill）
+
+前两段解决「改什么」和「改对了没（已见过的输入）」。这一段解决**没见过的输入**。
+
+**规则：没人验证整个应用；只验证「块」。**
+
+1. **切块**：状态可枚举、边界清楚的模块才算块（订单/退款/计费/协议解析）；UI、渲染、一次性脚本不切。
+2. **六问（用大白话写，不写公式）**：State 能存在什么 / Transitions 怎么变 / Preconditions 何时允许 / Postconditions 之后必真 / Invariants 永远成立 / Liveness 最终必须发生（以及在什么前提下）。
+3. **可执行模型**：给这一块建小模型，**跑真实函数**（不是重写一份仿真），让检查器遍历所有可达状态。
+4. **最短反例**：失败时输出「走到该状态的最短步骤序列」——用它当 critic 的输入去修，比堆栈好读。
+5. **缝也要查**：A 的输出满足 B 的前置吗？块对 ≠ 缝对，两类分开查。
+6. **证据会失效**：证明文件与代码哈希绑定；代码一改就标 `stale`，不许拿旧证明放行新代码。
+
+**不要自己写模型检查器**（铁律一）：用现成的（TLA+/Apalache、Alloy，或属性测试 + 状态遍历）。
+
 ## Core method
 
 1. Profile and locate the bottleneck. Do not rewrite the whole project.
