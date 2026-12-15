@@ -1,0 +1,48 @@
+# mindspore-lab-delivery 的验收标准
+# 用法：对交付物所在目录逐条人工/脚本核对；改本 skill 后必须重跑一遍。
+skill: mindspore-lab-delivery
+version: 1
+
+checks:
+  - id: d1-notebook-exists
+    desc: 每个实验都有 .ipynb，且能被 nbformat 读入无异常
+    cmd: python -c "import nbformat,sys;[nbformat.validate(nbformat.read(p,as_version=4)) for p in sys.argv[1:]]"
+    expect: exit 0
+
+  - id: d2-no-sink-true
+    desc: notebook 源码里不得出现 dataset_sink_mode=True（课程镜像会挂死）
+    cmd: python -c "import json,sys;[print(p) for p in sys.argv[1:] if 'dataset_sink_mode=True' in open(p,encoding='utf-8').read()]"
+    expect: 无输出（空列表）
+
+  - id: d3-cells-compile
+    desc: 每个 code cell 单独 compile 通过（%magic 行忽略）
+    cmd: python scripts/../build_nb.py <cell 源模块> -o /tmp/nbcheck
+    expect: 输出 [OK] 与 [VALID]
+
+  - id: d4-runs-locally
+    desc: 在本机 MindSpore（CPU 后端）上整本执行无异常，关键 cell 有输出
+    cmd: jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 <nb>
+    expect: exit 0 且 notebook 中不再有 error output
+
+  - id: d5-md-matches-output
+    desc: md 格里点名的数值与本次运行输出一致（抽 3 个：主结果、差值、思考题结论）
+    expect: 人工核对一致；数值来源（运行环境/版本）写在报告开头
+
+  - id: d6-report-complete
+    desc: 报告含「封面信息表 + 每实验的原理/结果表/图/思考题/小结 + 问题记录 + 复现步骤」
+    cmd: python scripts/docx_report.py --check <报告.docx>
+    expect: 段落/表格/图片数 > 0，且"未发现残留记号"
+
+  - id: d7-honest-labeling
+    desc: 报告或 README 明确写出运行环境与后端；不得用"预期"冒充"实测"
+    expect: 人工核对
+
+  - id: d8-selfcheck-table
+    desc: README 给出每个指标的合理区间（供学生复跑自查）
+    expect: 人工核对
+
+fail_conditions:
+  - notebook 里有未替换的占位符（{{ }}、TODO、待填）
+  - 交付里出现 dataset_sink_mode=True
+  - 报告数值与 notebook 输出量级不一致
+  - 用自写的 notebook 执行器替代 nbclient 却没有说明原因
