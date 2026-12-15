@@ -14,7 +14,7 @@ description: 把 DeepSeek 官网导出的会话（deepseek_data ZIP / export_for
 | `DeepSeek2md`（Go TUI，MIT） | 输入是旧版 `conversations.json`，**不吃 v3 ZIP**；2026-05 版还要抓 `userToken`（等于交出账号凭据） |
 | `ceyaima/deepseek-exporter`（油猴） | 能出 RAW/JSON 树/HTML/MD，保真最高（含重答分支），但要装 Tampermonkey、批量时页面来回跳 |
 | `deepseek-json-to-markdown-converter`（PyPI, AGPL） | 同上，只吃 `conversations.json` |
-| `@deepseek-ai/dsh-deepseek-chat-import` | **官方实验 bundle**，直接吃 v3 ZIP → 可续聊的原生 DSH 会话 |
+| `@deepseek-ai/dsh-deepseek-chat-import` | **官方内置「DeepSeek 会话导入」**（0.3.0 起并入 `dsh-web-app`，不再是独立 bundle；入口：设置 → 通用设置 → 数据管理），直接吃 v3 ZIP → 可续聊的原生 DSH 会话 |
 | `deepseek-ai/chat-demo` | **官方 MIT 静态前端**，同一套 v3 ZIP 导入/导出，可自托管到手机 |
 | `lz-jun/dsh-session-porter`、`double-coding-lab/dsh-session-import` | 搬 DSH 自己的会话 / 其他 agent 工具，不适用官网导出 |
 
@@ -40,7 +40,7 @@ chat_session_index.json       [{id,title,pinned,message_count,inserted_at,update
 
 | 需求 | 路径 | 判据 |
 |---|---|---|
-| 在 DSH 里接着聊 / 要能搜能导出 | 官方插件 `@deepseek-ai/dsh-deepseek-chat-import`（app.asar 内置，属实验性 bundle，默认关闭 → 插件页「更多 → 实验性插件」打开） | 电脑开机没问题；导入不花模型 token |
+| 在 DSH 里接着聊 / 要能搜能导出 | 官方内置「DeepSeek 会话导入」（0.3.0 起由 `dsh-web-app` 默认挂载；旧入口「新建会话旁的按钮 / 插件页→实验性插件」已移除 → 设置 → 通用设置 → 数据管理 → 导入 DeepSeek 会话） | 电脑开机没问题；导入不花模型 token |
 | 手机上用、**不依赖电脑开机**、数据存手机 | 官方 `chat-demo`（MIT）托管到静态站 + 手机浏览器加主屏（WebAPK） | 需要一个 https 地址；数据在手机 IndexedDB |
 | 只是随时查历史 | 导出 → `.md` 归档 | 不占上下文、不能续聊 |
 
@@ -50,7 +50,7 @@ chat_session_index.json       [{id,title,pinned,message_count,inserted_at,update
 
 ### 3.1 DSH 插件（宽松）
 
-- 只吃 **ZIP**（不吃解压目录）；上限 512 MiB / 单条目 256 MiB / 一次最多 1000 篇（按 `updated_at` 取最新）。
+- 只吃 **ZIP**（不吃解压目录）；0.3.0 起默认上限 **5 GiB**（旧版 512 MiB；暂存到 `$DSH_HOME/cache/deepseek-chat-import`）/ 单条目 256 MiB / 一次最多 1000 篇（按 `updated_at` 取最新）。
 - `exportFormatVersion` 必须 3。
 - `messages[].id`、`parent_id` 必须是**数字**（`z.number().int().nonnegative()`）——塞字符串 GUID 会整篇"无法转换"。
 - 分支从 `current_message_id` 往父走，**父节点缺失直接抛错**（不是静默截断）。

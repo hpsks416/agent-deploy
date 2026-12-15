@@ -16,7 +16,7 @@ description: DSH 升级/闪退定位。先分清两条轨：desktop 轨走应用
 | **desktop 轨**（日常在用） | `G:\DSH\Application`（Electron 打包，bundle 全在 `app.asar` 内） | **应用内更新**（下载 installer → 重启安装） | ❌ 不适用：profile 里没有 `@deepseek-ai/*` 核心包，不存在「两处不同步」；**千万别**往 desktop profile 装官方 bundle，那会按 installAnchor 遮挡 app.asar 的新 bundle |
 | **web/CLI 轨**（旧的 `dsh web`） | pnpm-global + `profiles\web` | `dsh plugin add` + 全局 pnpm install | ✅ 就是下面「双处同步」那条铁律 |
 
-desktop 轨升级的验证点（0.2.2-rc.1 → rc.3 → rc.5 实跑过）：
+desktop 轨升级的验证点（0.2.2-rc.1 → rc.3 → rc.5 → 0.3.0-rc.2 实跑过）：
 
 - 版本：`G:\DSH\Application\DeepSeek Harness.exe` 的 FileVersion + `resources\runtime\primary-runtime\runtime.json` 的 `desktopVersion`；
 - bundle 版本：`app.asar` 内 `dsh/node_modules/@deepseek-ai/*` 应**全部**等于新版本（解析 asar 头即可，勿解包）；
@@ -117,6 +117,7 @@ pnpm dlx dsh-replay --file <file> --stats                              # JSON �
 
 ## 已验证版本对
 
+- DSH 桌面端 `0.3.0-rc.2`（2026-12-15 实测）↔ 会话格式**仍 v4**（无 v5）↔ 内置 Node **24.22.3**（engines 要求 `^24.22.3 \|\| >=26.13.1`）↔ 10 个第三方插件 + `dsh-ui-fixes` + `deepseek-chat-import`（由 `dsh-web-app` 挂载）全 `active`（game-studio 0.1.0-rc.9 / dsh-mobile 0.8.14 / marktext link 0.1.13）↔ `app.asar` 388 个官方包全 0.3.0-rc.2 ↔ `dsh-deepseek-chat-import` 从 profile bundles 自动摘除并补入 `dsh-desktop-host`。
 - DSH 桌面端 `0.2.2-rc.5`（2026-11-25 实测）↔ 会话格式**仍 v4** ↔ 11 个第三方插件 + `dsh-deepseek-chat-import` 全 `active`（含 game-studio 0.1.0-rc.6 / dsh-mobile 0.8.14）↔ 官方 rc.3↔rc.5 bundle 名单与 dsh-base 依赖集合**零差异**↔ 搜索默认路由变化已实测命中。
 - DSH 桌面端 `0.2.2-rc.3`（2026-11-14 实测）↔ 会话格式**仍是 v4**（官方 session-format-status：latestFinalized=4 / latestReleased=4，**无 v5**）↔ 第三方插件 11 个全 active（审计 0 红 5 黄 13 绿；黄=元数据锁旧版本线，非失效）↔ launch-dsh-replay 继续可用。
 - DSH 桌面端 `dsh-desktop 0.2.1-rc.5` ↔ 会话格式 **v4** ↔ 桌面移植项目 `launch-dsh-replay`（2026-11-04 实测：v4 会话可列/可渲染，v3 兼容）。
@@ -130,6 +131,18 @@ pnpm dlx dsh-replay --file <file> --stats                              # JSON �
 - 验证：用默认模型搜一次，会话日志出现 `web/deepseek-search-llm-request` 事件即为新路径生效（本机 2026-11-25 实测命中 1 条）。若搜索报错且无该事件：先查是否自定义了 `web.searchProvider` / `DSH_WEB_SEARCH_PROVIDER`，再查网关 baseURL。
 - 沙箱内 `session_event_search` 会报 `session history storage is unavailable`；要验证事件需逐帧解码 `session.v4.jsonl.zstd`（多 zstd frame 拼接，`zstdDecompressSync` 只解第一帧，要按 `28 B5 2F FD` 魔数切帧）。
 
+### 0.3.0 起迁移注意（2026-12-15 实测 0.3.0-rc.2）
+
+- **Node 门槛**：`engines.node` 从 `>=24.9.0` → **`^24.22.3 || >=26.13.1`**；桌面版内置 Node 24.22.3（升后核 `runtime.json` 的 `node`）。Cordis 升 4.2.0（Loader/Include ~1.2、timer ~1.3、schemastery ~3.20）。
+- **bundle 名单**：`RETIRED_BUNDLES` 变 4 项（+ `dsh-personalized-recommendations`、`dsh-deepseek-chat-import`）；后者从 profile `dsh.profile.bundles` 自动摘除，功能并入 `dsh-web-app`（入口改「设置 → 通用设置 → 数据管理」），行 id `deepseek-chat-import` 仍 active。rc.5→0.3.0-rc.2 实测：app-boot 自动摘除该行并**补入 `@deepseek-ai/dsh-desktop-host`**。`dsh-cua-bundle` 退役（改内置 `ui-cua.enabled`）。
+- **工具注册**：工具执行器改根注册表（`dsh-tool-registry-native|ptc`）；`ctx.tools.register(tool, { when })` 已移除，**`ctx.tools.register(tool)` 单参仍在**；`defineTool` 仍要求 `parameters` DSL + `output.schema/render`；`tools/pre-execute` 与 `{kind:"ask"}` 仍在。
+- **Session**：`dsh-session` 从 base 移除，拆为 `dsh-session-store` / `dsh-session-data-persisted`（`dsh-session` 包仍作为 peer 存在）；**格式仍 v4**；`Session.create` 等弃用改 `SessionData`/`SessionStore`；状态迁 `ctx.sessionData.register`；`sessionProjections.snapshot` 弃用但转调 `getProjections` 仍可用。
+- **Agent**：移除声明式 `agents` 配置与 `agent-loop` 工厂，统一 `ctx.agents`（rc.2 已兼容旧 `agents` 配置启动）。
+- **前端**：React 19；`ui-slots`/`ui-primitives`/`ui-dockkit`/`ui-react` 变插件包，JS/样式隔离、插槽 DOM/全局 Hook 变化 → 客户端插件（dsh-mobile / marktext / game-studio / feiyu-mood）只能升后实测。
+- **Office**：工具改名 `document_*`（`/office` 统一），PDF 用 pypdf。
+- **worker/工作树**：移除 `working_directory` 与委派 cwd，改 `enter_worktree`/`exit_worktree`；`workspace-write` 边界随会话 cwd；工作树 Git 写需额外授权。
+- **新官方 skill**：`dsh-upgrade-plugin`——修复升级后因兼容性被禁的已安装插件；升级后若日志出现 `dsh: skipping profile bundle` / `disabling profile plugin`，先用它排查。
+- **已知社区问题**：0.3.0-rc.1 在 Windows Desktop 上插件页启用的 bundle 约 1 秒被自动禁用（Discussion #15530）；旧行 `@deepseek-ai/dsh-tool-office` 只在开 Session 时报错（#15443）；安装目录被占时自动更新改名失败（#15660）。本机 2026-12-15 升 rc.2 实测未复现前两项。
 ## 多机部署场景（ABC）与三能力适配
 
 ### 三台机器部署形态
