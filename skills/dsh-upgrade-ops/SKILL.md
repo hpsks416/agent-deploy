@@ -117,6 +117,7 @@ pnpm dlx dsh-replay --file <file> --stats                              # JSON �
 
 ## 已验证版本对
 
+- DSH 桌面端 `0.3.0-rc.3`（2026-12-17 实测）↔ 会话格式**仍 v4** ↔ 内置 Node **24.22.3**（engines 不变）↔ Cordis **4.2.1**（include/loader 1.2.1、timer 1.3.1、schemastery 3.20.1）↔ 10 个第三方插件 + `dsh-ui-fixes` + `deepseek-chat-import`（由 `dsh-web-app` 挂载）全 `active`（game-studio 0.1.0-rc.10 / dsh-mobile 0.8.14 / marktext link 0.1.13）↔ `app.asar` 388 个官方包全 0.3.0-rc.3 ↔ bundle 名单与依赖集合 rc.2↔rc.3 零变化、profile bundles 19 条不变 ↔ **CUA 默认启用**（cua-windows / app-cast / cua-animations active）。
 - DSH 桌面端 `0.3.0-rc.2`（2026-12-15 实测）↔ 会话格式**仍 v4**（无 v5）↔ 内置 Node **24.22.3**（engines 要求 `^24.22.3 \|\| >=26.13.1`）↔ 10 个第三方插件 + `dsh-ui-fixes` + `deepseek-chat-import`（由 `dsh-web-app` 挂载）全 `active`（game-studio 0.1.0-rc.9 / dsh-mobile 0.8.14 / marktext link 0.1.13）↔ `app.asar` 388 个官方包全 0.3.0-rc.2 ↔ `dsh-deepseek-chat-import` 从 profile bundles 自动摘除并补入 `dsh-desktop-host`。
 - DSH 桌面端 `0.2.2-rc.5`（2026-11-25 实测）↔ 会话格式**仍 v4** ↔ 11 个第三方插件 + `dsh-deepseek-chat-import` 全 `active`（含 game-studio 0.1.0-rc.6 / dsh-mobile 0.8.14）↔ 官方 rc.3↔rc.5 bundle 名单与 dsh-base 依赖集合**零差异**↔ 搜索默认路由变化已实测命中。
 - DSH 桌面端 `0.2.2-rc.3`（2026-11-14 实测）↔ 会话格式**仍是 v4**（官方 session-format-status：latestFinalized=4 / latestReleased=4，**无 v5**）↔ 第三方插件 11 个全 active（审计 0 红 5 黄 13 绿；黄=元数据锁旧版本线，非失效）↔ launch-dsh-replay 继续可用。
@@ -143,6 +144,13 @@ pnpm dlx dsh-replay --file <file> --stats                              # JSON �
 - **worker/工作树**：移除 `working_directory` 与委派 cwd，改 `enter_worktree`/`exit_worktree`；`workspace-write` 边界随会话 cwd；工作树 Git 写需额外授权。
 - **新官方 skill**：`dsh-upgrade-plugin`——修复升级后因兼容性被禁的已安装插件；升级后若日志出现 `dsh: skipping profile bundle` / `disabling profile plugin`，先用它排查。
 - **已知社区问题**：0.3.0-rc.1 在 Windows Desktop 上插件页启用的 bundle 约 1 秒被自动禁用（Discussion #15530）；旧行 `@deepseek-ai/dsh-tool-office` 只在开 Session 时报错（#15443）；安装目录被占时自动更新改名失败（#15660）。本机 2026-12-15 升 rc.2 实测未复现前两项。
+
+### 0.3.0-rc.3 注意（2026-12-17 实测）
+
+- **小步升级**：无 Breaking、无迁移指南（`docs/upgrade-guide/v0.3.0-rc.3` 404）；bundle 名单与 `dsh-base`/`dsh` 依赖集合与 rc.2 零差异（仅内部包版本号与 Cordis 家族 4.2.0→4.2.1 小版本：include/loader 1.2.1、timer 1.3.1、schemastery 3.20.1、cosmokit 1.10.1）；Node 门槛不变 `^24.22.3 || >=26.13.1`。
+- **CUA 默认启用**：`dsh-cua` / `cua-provider-registry` / `cua-windows` / `app-cast` / `cua-animations` 全 active；新增 CUA 投屏预览 + 界面虚拟指针；首次使用有说明引导。电脑操作照旧按需授权；不需要可在插件页关闭。
+- **社区已知**：Windows CUA 窗口截图高频报 `WINDOW_CHANGED`（Discussion #15560）在 0.3.0-rc.3 仍复现（整屏截图/无障碍树/输入正常，窗口级截图多数失败）；Windows 桌面自动更新遇安装目录被其他进程占用会失败（#15660，未指版本）→ 升级前先退掉所有 `DeepSeek Harness.exe` 与占目录的 VS Code/Node。
+- **升后实测**：`app.asar` 388 个官方包全 rc.3、Cordis 4.2.1；profile `package.json` 与升级前**逐字节一致**（rc.3 不再自动改 bundles，19 条不变）；10 个第三方插件 + `dsh-ui-fixes` + `deepseek-chat-import`（由 `dsh-web-app` 挂载）全 active（Cordis 4.2.1 下无插件被禁，含 game-studio 0.1.0-rc.10）；会话格式仍 v4、`session_scan` 283 会话 header-ok、Agent Teams 正常。
 ## 多机部署场景（ABC）与三能力适配
 
 ### 三台机器部署形态
